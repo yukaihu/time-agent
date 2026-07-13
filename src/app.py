@@ -1,5 +1,5 @@
 """Life Agent — FastAPI application entry point.
-
+测试
 TODO:
 - Add CORS middleware for mobile device access.
 - Add authentication (simple token or session).
