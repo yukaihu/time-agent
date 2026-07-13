@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+
+# Environment
+.env
+
+# IDE
+.vscode/
+.idea/
+
+# macOS
+.DS_Store
+
+# Data (keep code, not runtime data)
+data/life_agent.db
+data/daily_notes/
+data/daily_reports/
+data/weekly_reports/
+data/monthly_reports/

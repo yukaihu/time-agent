@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Life Agent</title>
+    <style>
+        :root {
+            --bg: #f5f5f5;
+            --card: #ffffff;
+            --text: #1a1a1a;
+            --muted: #6b7280;
+            --accent: #2563eb;
+            --accent-hover: #1d4ed8;
+            --danger: #ef4444;
+            --danger-hover: #dc2626;
+            --success: #10b981;
+            --warning: #f59e0b;
+            --info: #06b6d4;
+            --border: #e5e7eb;
+            --tag-research: #8b5cf6;
+            --tag-stock: #f59e0b;
+            --tag-video: #ec4899;
+            --tag-phone: #94a3b8;
+            --tag-admin: #64748b;
+            --tag-meeting: #14b8a6;
+            --tag-reading: #06b6d4;
+            --tag-fitness: #10b981;
+            --tag-other: #6b7280;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+        .container { max-width: 800px; margin: 0 auto; padding: 1rem; }
+        header { background: var(--card); border-bottom: 1px solid var(--border); padding: 1rem; }
+        header .container { display: flex; align-items: center; justify-content: space-between; }
+        h1 { font-size: 1.25rem; font-weight: 600; }
+        nav a { margin-left: 1rem; color: var(--accent); text-decoration: none; font-size: 0.875rem; }
+        nav a:hover { text-decoration: underline; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+        .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
+        .status-bar { display: flex; gap: 0.75rem; flex-wrap: wrap; font-size: 0.8rem; }
+        .status-item { padding: 0.25rem 0.5rem; border-radius: 4px; background: var(--bg); }
+        .status-item.ok { color: var(--success); }
+        .status-item.bad { color: var(--danger); }
+        form { display: flex; gap: 0.5rem; }
+        form textarea { flex: 1; padding: 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; resize: vertical; min-height: 60px; font-family: inherit; }
+        form textarea:focus { outline: none; border-color: var(--accent); }
+        form button { padding: 0.75rem 1.5rem; background: var(--accent); color: white; border: none; border-radius: 8px; font-size: 1rem; font-weight: 500; cursor: pointer; white-space: nowrap; }
+        form button:hover { background: var(--accent-hover); }
+        .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.85rem; border-radius: 6px; border: none; cursor: pointer; }
+        .activity-item { padding: 0.75rem 0; border-bottom: 1px solid var(--border); display: flex; align-items: flex-start; gap: 0.75rem; }
+        .activity-item:last-child { border-bottom: none; }
+        .activity-time { font-size: 0.8rem; color: var(--muted); min-width: 40px; }
+        .activity-content { flex: 1; }
+        .activity-meta { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 0.25rem; }
+        .tag { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 4px; color: white; text-transform: uppercase; }
+        .activity-response { font-size: 0.9rem; }
+        .summary-content { white-space: pre-wrap; font-size: 0.9rem; line-height: 1.8; }
+
+        .analyst-section { margin: 0.75rem 0; padding: 0.75rem; background: #f8fafc; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
+        .analyst-section h3 { font-size: 0.95rem; font-weight: 600; color: var(--accent); margin-bottom: 0.5rem; }
+        .analyst-section p { font-size: 0.85rem; line-height: 1.7; white-space: pre-wrap; }
+        .analyst-toggle { background: var(--accent); color: white; border: none; border-radius: 6px; padding: 0.4rem 0.8rem; font-size: 0.85rem; cursor: pointer; margin-top: 0.5rem; }
+        .analyst-toggle:hover { background: var(--accent-hover); }
+        .analyst-loading { color: var(--muted); font-size: 0.85rem; font-style: italic; }
+        /* Collapsible sections */
+        .collapsible-header {
+            display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; user-select: none; padding: 0.25rem 0;
+        }
+        .collapsible-header:hover { opacity: 0.85; }
+        .collapsible-arrow {
+            transition: transform 0.2s; display: inline-block; font-size: 0.8rem;
+        }
+        .collapsible-arrow.open { transform: rotate(90deg); }
+        .collapsible-body { overflow: hidden; transition: max-height 0.3s ease; }
+        .collapsible-body.collapsed { max-height: 0 !important; }
+        .empty-state { text-align: center; padding: 2rem; color: var(--muted); }
+
+        /* Settings sidebar */
+        .settings-sidebar {
+            position: fixed; top: 0; right: -380px; width: 360px; height: 100vh;
+            background: var(--card); border-left: 1px solid var(--border);
+            z-index: 1000; transition: right 0.3s ease;
+            overflow-y: auto; padding: 1.5rem; box-shadow: -4px 0 12px rgba(0,0,0,0.08);
+        }
+        .settings-sidebar.open { right: 0; }
+        .settings-sidebar-content { max-width: 340px; }
+        .settings-close-btn {
+            position: absolute; top: 1rem; right: 1rem;
+            background: none; border: none; font-size: 1.2rem; cursor: pointer;
+            color: var(--muted); padding: 0.25rem 0.5rem; border-radius: 4px;
+        }
+        .settings-close-btn:hover { background: var(--bg); color: var(--text); }
+        .settings-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3);
+            z-index: 999;
+        }
+        .settings-overlay.show { display: block; }
+        .reminder-item { font-size: 0.8rem; padding: 0.4rem 0; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; }
+        .reminder-status { font-weight: 600; }
+        .reminder-status.success { color: var(--success); }
+        .reminder-status.failed { color: var(--danger); }
+        .reminder-status.pending { color: var(--muted); }
+        .settings-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+        .settings-row:last-child { border-bottom: none; }
+        .settings-label { font-size: 0.9rem; font-weight: 500; min-width: 130px; }
+        .settings-value { font-size: 0.85rem; color: var(--muted); flex: 1; }
+        .settings-value input[type="number"] { width: 65px; padding: 0.3rem 0.4rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; }
+        .settings-value input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+        .settings-actions { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-top: 0.5rem; }
+        .flash-msg { padding: 0.6rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem; display: none; }
+        .flash-msg.show { display: block; }
+        .flash-msg.success { background: #d1fae5; color: #065f46; }
+        .flash-msg.error { background: #fee2e2; color: #991b1b; }
+        .mac-sleep-tip { background: #fef3c7; border: 1px solid #fbbf24; border-radius: 8px; padding: 0.75rem 1rem; margin-bottom: 1rem; font-size: 0.85rem; }
+        .mac-sleep-tip code { background: #fde68a; padding: 0.1rem 0.3rem; border-radius: 3px; font-size: 0.8rem; }
+        @media (max-width: 600px) {
+            header .container { flex-direction: column; align-items: flex-start; gap: 0.5rem; }
+            nav a { margin-left: 0.5rem; }
+            form { flex-direction: column; }
+            form button { width: 100%; }
+            .settings-row { flex-direction: column; align-items: flex-start; }
+            .settings-label { min-width: unset; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>📋 Life Agent</h1>
+            <nav>
+                <a href="/">首页</a>
+                <a href="/weekly-monthly">周报&月报</a>
+                <a href="/history">历史记录</a>
+                <a href="javascript:void(0)" onclick="toggleSettings()" style="cursor:pointer;">设置</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding-top: 1rem;">
+        <!-- Flash Message -->
+        <div id="flash" class="flash-msg"></div>
+
+        <!-- macOS Sleep Tip -->
+        <div class="mac-sleep-tip">
+            ⚠️ <strong>Mac 合盖提醒：</strong>合上电脑后系统会进入睡眠，提醒会停止。
+            在终端运行以下命令防止合盖睡眠：<code>sudo pmset -a disablesleep 0</code>
+            完成后输入 <code>sudo pmset -a disablesleep 1</code>
+        </div>
+
+        <!-- Status Bar -->
+        <div class="card">
+            <div class="status-bar">
+                <span class="status-item ok">● 服务运行中</span>
+                <span class="status-item {% if llm_ready %}ok{% else %}bad{% endif %}">
+                    {% if llm_ready %}●{% else %}○{% endif %} LLM: {{ "已配置" if llm_ready else "未配置" }}
+                </span>
+                <span class="status-item {% if email_ready %}ok{% else %}bad{% endif %}">
+                    {% if email_ready %}●{% else %}○{% endif %} 邮件: {{ "已配置" if email_ready else "未配置" }}
+                </span>
+                <span class="status-item">今日: {{ today }}</span>
+            </div>
+        </div>
+
+        <!-- Input Form -->
+        <div class="card">
+            <h2>记录当前状态</h2>
+            <form method="POST" action="/record">
+                <textarea name="response" placeholder="你现在在做什么？直接输入..." required></textarea>
+                <button type="submit">提交</button>
+            </form>
+        </div>
+
+        <!-- Today's Activities -->
+        <div class="card">
+            <h2>今日记录</h2>
+            {% if activities %}
+                {% for act in activities %}
+                <div class="activity-item">
+                    <span class="activity-time">{{ act.created_at.strftime("%H:%M") if act.created_at else "" }}</span>
+                    <div class="activity-content">
+                        <div class="activity-meta">
+                            <span class="tag" style="background: var(--tag-{{ act.category }})">{{ act.category }}</span>
+                            <span style="font-size: 0.75rem; color: var(--muted);">[{{ act.source }}]</span>
+                        </div>
+                        <div class="activity-response">{{ act.response }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">还没有今天的记录。在上面的输入框中开始记录吧！</div>
+            {% endif %}
+        </div>
+
+        <!-- Today's Summary (collapsible) -->
+        <div class="card" id="summary-card">
+            <div class="collapsible-header" onclick="toggleCollapsible('summary-body', this)">
+                <h2>📝 今日总结</h2>
+                <span class="collapsible-arrow open">▶</span>
+            </div>
+            <div class="collapsible-body" id="summary-body">
+                {% if summary and summary.summary_markdown %}
+                <div class="summary-content">{{ summary.summary_markdown | safe }}</div>
+                {% elif not summary %}
+                <div class="empty-state">今日总结将在今天结束时自动生成。</div>
+                {% else %}
+                <div class="empty-state">今日总结尚未生成。</div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Analyst Panel (collapsible) -->
+        <div id="analyst-panel" style="display:none;">
+            <div class="card">
+                <div class="collapsible-header" onclick="toggleCollapsible('analyst-body', this)">
+                    <h2>📊 四位分析师报告</h2>
+                    <span class="collapsible-arrow open">▶</span>
+                </div>
+                <div class="collapsible-body" id="analyst-body">
+                    <div class="analyst-section">
+                        <h3>🔍 复盘搭子</h3>
+                        <div id="analyst-review"></div>
+                    </div>
+                    <div class="analyst-section">
+                        <h3>📊 产品经理</h3>
+                        <div id="analyst-pm"></div>
+                    </div>
+                    <div class="analyst-section">
+                        <h3>📈 数据分析师</h3>
+                        <div id="analyst-data"></div>
+                    </div>
+                    <div class="analyst-section">
+                        <h3>⏱️ 时间教练</h3>
+                        <div id="analyst-time"></div>
+                    </div>
+                    <button class="analyst-toggle" onclick="regenerateAnalyst('{{ today }}')">🔄 重新生成分析师报告</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Empty analyst placeholder (shown when no summary exists) -->
+        <div id="analyst-empty" class="card" style="display:none;">
+            <h2>📊 分析师报告</h2>
+            <div class="empty-state">今天还没有分析师报告。<br>点击下方按钮生成，或等待今晚 23:55 自动生成。</div>
+            <button class="analyst-toggle" onclick="regenerateAnalyst('{{ today }}')" style="margin-top:1rem;">🚀 立即生成分析师报告</button>
+        </div>
+
+        <!-- Recent Reminders -->
+        <div class="card">
+            <h2>最近提醒</h2>
+            {% if reminders %}
+                {% for r in reminders %}
+                <div class="reminder-item">
+                    <span>{{ r.scheduled_at.strftime("%m-%d %H:%M") if r.scheduled_at else "" }}</span>
+                    <span class="reminder-status {{ r.status }}">{{ r.status }}</span>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">暂无提醒记录。</div>
+            {% endif %}
+        </div>
+
+        <!-- Settings Sidebar (triggered by gear icon) -->
+        <div id="settings-sidebar" class="settings-sidebar">
+            <div class="settings-sidebar-content">
+                <div class="settings-close-btn" onclick="toggleSettings()">✕</div>
+                <h2>设置</h2>
+
+                <div class="settings-row">
+                    <span class="settings-label">提醒时间段</span>
+                    <div class="settings-value">
+                        从 <input type="number" id="startHour" min="0" max="23" value="{{ reminder_start }}"> 时
+                        到 <input type="number" id="endHour" min="0" max="23" value="{{ reminder_end }}"> 时
+                        （每天自动执行）
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">邮件提醒</span>
+                    <div class="settings-value">
+                        <input type="checkbox" id="emailEnabled" {% if email_reminder_enabled %}checked{% endif %}>
+                        <span> 在提醒时间段内发送邮件提醒
+                        {% if not email_ready %}
+                            <span style="color: var(--danger);">(⚠️ 未配置 SMTP)</span>
+                        {% else %}
+                            <span style="color: var(--success);">(✅ 已配置)</span>
+                        {% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">提醒开关</span>
+                    <div class="settings-value">
+                        <span>
+                            {% if reminder_active %}
+                                ✅ 提醒已启用（{{ reminder_start }}:00 - {{ reminder_end }}:00）
+                            {% else %}
+                                ❌ 提醒已暂停
+                            {% endif %}
+                        </span>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">时区偏移</span>
+                    <div class="settings-value">
+                        自动检测：<span id="tzDisplay" style="font-weight:600;">检测中...</span>
+                        <input type="hidden" id="tzOffset" value="">
+                        <span style="font-size:0.75rem;color:var(--muted);">基于浏览器时区自动设置</span>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">提醒间隔</span>
+                    <div class="settings-value">
+                        每隔 <input type="number" id="checkInterval" min="10" max="1440" value="{{ check_interval_minutes }}" style="width:70px;padding:0.3rem;"> 分钟发送一次提醒
+                        <span style="font-size:0.75rem;color:var(--muted);">（当前每 {{ check_interval_minutes }} 分钟提醒一次）</span>
+                    </div>
+                </div>
+
+                <div class="settings-actions">
+                    <button onclick="saveSettings()" class="btn-sm" style="background: var(--accent); color: white;">保存</button>
+                    <button onclick="testEmail()" class="btn-sm" style="background: var(--warning); color: white;">发送测试邮件</button>
+                    <button onclick="pollEmail()" class="btn-sm" style="background: var(--info); color: white;">检查邮件回复</button>
+                    {% if reminder_active %}
+                        <button onclick="endToday()" class="btn-sm" style="background: var(--danger); color: white;">暂停今天提醒</button>
+                    {% else %}
+                        <button onclick="restartReminders()" class="btn-sm" style="background: var(--success); color: white;">恢复提醒</button>
+                    {% endif %}
+                </div>
+
+                <div style="font-size: 0.78rem; color: var(--muted); margin-top: 0.75rem; line-height: 1.8;">
+                    <strong>按钮说明：</strong><br>
+                    • <strong>保存</strong> — 保存时间段和邮件提醒设置<br>
+                    • <strong>发送测试邮件</strong> — 立即发一封测试邮件到你的 Gmail<br>
+                    • <strong>检查邮件回复</strong> — 读取 Gmail 收件箱，把回复自动转为记录<br>
+                    • <strong>暂停今天提醒</strong> — 停止后续所有提醒（今天不再发邮件）<br>
+                    • <strong>恢复提醒</strong> — 重新开始按时发送提醒
+                </div>
+            </div>
+        </div>
+        <div class="settings-overlay" id="settings-overlay" onclick="toggleSettings()"></div>
+    </div>
+
+    <script>
+
+        // Collapsible sections
+        function toggleCollapsible(bodyId, headerEl) {
+            const body = document.getElementById(bodyId);
+            const arrow = headerEl.querySelector('.collapsible-arrow');
+            if (body.classList.contains('collapsed')) {
+                body.classList.remove('collapsed');
+                body.style.maxHeight = body.scrollHeight + 'px';
+                arrow.classList.add('open');
+            } else {
+                body.style.maxHeight = body.scrollHeight + 'px';
+                // Force reflow
+                body.offsetHeight;
+                body.classList.add('collapsed');
+                arrow.classList.remove('open');
+                body.style.maxHeight = '0px';
+            }
+        }
+
+        // Settings sidebar
+        function toggleSettings() {
+            const sidebar = document.getElementById('settings-sidebar');
+            const overlay = document.getElementById('settings-overlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+        initTimezone();
+        function initTimezone() {
+            // Get browser timezone offset in minutes, convert to hours
+            const offsetMinutes = new Date().getTimezoneOffset();
+            // getTimezoneOffset returns UTC-local, so negate it
+            const offsetHours = -Math.round(offsetMinutes / 60);
+            
+            // Build timezone name from Intl
+            const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            
+            document.getElementById('tzOffset').value = offsetHours;
+            document.getElementById('tzDisplay').textContent = 
+                `UTC${offsetHours >= 0 ? '+' : ''}${offsetHours} (${tzName || '未知'})`;
+        }
+
+        function showFlash(msg, isError) {
+            const el = document.getElementById('flash');
+            el.textContent = msg;
+            el.className = 'flash-msg show ' + (isError ? 'error' : 'success');
+            setTimeout(() => el.classList.remove('show'), 3000);
+        }
+
+        async function saveSettings() {
+            const data = {
+                reminder_start_hour: parseInt(document.getElementById('startHour').value),
+                reminder_end_hour: parseInt(document.getElementById('endHour').value),
+                email_reminder_enabled: document.getElementById('emailEnabled').checked,
+                timezone_offset: parseInt(document.getElementById('tzOffset').value),
+                check_interval_minutes: parseInt(document.getElementById('checkInterval').value),
+            };
+            try {
+                const resp = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(data),
+                });
+                const result = await resp.json();
+                if (result.success) {
+                    showFlash('✅ 设置已保存，刷新页面生效');
+                    setTimeout(() => { initTimezone(); location.reload(); }, 1000);
+                } else {
+                    showFlash('❌ 保存失败: ' + (result.errors || []).join(', '), true);
+                }
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function testEmail() {
+            try {
+                const resp = await fetch('/api/test-email', { method: 'POST' });
+                const data = await resp.json();
+                showFlash(data.detail || data.error, !data.success);
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function pollEmail() {
+            try {
+                const resp = await fetch('/api/poll-email', { method: 'POST' });
+                const data = await resp.json();
+                showFlash(data.detail, !data.success);
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function endToday() {
+            if (!confirm('确定要暂停今天的提醒吗？暂停后今天不再发送任何邮件提醒。')) return;
+            try {
+                const resp = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({end_today: true}),
+                });
+                const result = await resp.json();
+                if (result.success) {
+                    showFlash('✅ 提醒已暂停，今天不会再收到邮件了');
+                    setTimeout(() => { initTimezone(); location.reload(); }, 1000);
+                }
+            } catch (e) {
+                showFlash('❌ 操作失败: ' + e.message, true);
+            }
+        }
+
+        async function restartReminders() {
+            if (!confirm('确定要恢复提醒吗？')) return;
+            try {
+                const resp = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({restart: true}),
+                });
+                const result = await resp.json();
+                if (result.success) {
+                    showFlash('✅ 提醒已恢复，将在下一个整点开始发送邮件');
+                    setTimeout(() => { initTimezone(); location.reload(); }, 1000);
+                }
+            } catch (e) {
+                showFlash('❌ 操作失败: ' + e.message, true);
+            }
+        }
+
+        async function loadAnalystSummary() {
+            try {
+                const resp = await fetch('/api/summaries?day={{ today }}');
+                const data = await resp.json();
+                if (!data.length) {
+                    document.getElementById('analyst-empty').style.display = 'block';
+                    return;
+                }
+                const summary = data[0];
+                const analyst = summary.analyst_markdown || '';
+                if (!analyst || analyst === '## Analyst Reviews\n\nNo activities to analyse.') {
+                    document.getElementById('analyst-panel').style.display = 'none';
+                    return;
+                }
+                // Parse the four analyst sections
+                const sections = {
+                    '复盘搭子': 'analyst-review',
+                    '产品经理': 'analyst-pm',
+                    '数据分析师': 'analyst-data',
+                    '时间教练': 'analyst-time',
+                };
+                let currentSection = null;
+                let currentContent = [];
+                for (const line of analyst.split('\n')) {
+                    for (const [title, divId] of Object.entries(sections)) {
+                        if (line.includes(`=== ${title} ===`)) {
+                            if (currentSection && currentContent.length) {
+                                document.getElementById(divId).innerHTML = '<p>' + currentContent.join('<br>') + '</p>';
+                            }
+                            currentSection = title;
+                            currentContent = [];
+                            break;
+                        }
+                    }
+                    if (currentSection && !line.startsWith('===')) {
+                        currentContent.push(line);
+                    }
+                }
+                if (currentSection && currentContent.length) {
+                    const lastDivId = Object.values(sections)[Object.keys(sections).indexOf(currentSection)];
+                    document.getElementById(lastDivId).innerHTML = '<p>' + currentContent.join('<br>') + '</p>';
+                }
+                document.getElementById('analyst-panel').style.display = 'block';
+            } catch (e) {
+                console.error('Failed to load analyst summary:', e);
+            }
+        }
+
+        async function regenerateAnalyst(dayKey) {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '⏳ 生成中...';
+            try {
+                const resp = await fetch('/api/regenerate-analyst/' + dayKey, { method: 'POST' });
+                const data = await resp.json();
+                if (data.success) {
+                    showFlash(data.detail);
+                    loadAnalystSummary();
+                } else {
+                    showFlash('❌ ' + data.detail, true);
+                }
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+            btn.disabled = false;
+            btn.textContent = '🔄 重新生成分析师报告';
+        }
+
+        // Load analyst summary on page load
+        loadAnalystSummary();
+    </script>
+</body>
+</html>

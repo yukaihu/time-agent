@@ -1,0 +1,439 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>周报&月报 — Life Agent</title>
+    <style>
+        :root {
+            --bg: #f5f5f5; --card: #fff; --text: #1a1a1a; --muted: #6b7280;
+            --accent: #2563eb; --accent-hover: #1d4ed8; --border: #e5e7eb;
+            --success: #10b981; --warning: #f59e0b; --danger: #ef4444;
+            --tag-research: #8b5cf6; --tag-stock: #f59e0b; --tag-video: #ec4899;
+            --tag-phone: #94a3b8; --tag-admin: #64748b; --tag-meeting: #14b8a6;
+            --tag-reading: #06b6d4; --tag-fitness: #10b981; --tag-other: #6b7280;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+        .container { max-width: 800px; margin: 0 auto; padding: 1rem; }
+        header { background: var(--card); border-bottom: 1px solid var(--border); padding: 1rem; }
+        header .container { display: flex; align-items: center; justify-content: space-between; }
+        h1 { font-size: 1.25rem; font-weight: 600; }
+        nav a { margin-left: 1rem; color: var(--accent); text-decoration: none; font-size: 0.875rem; }
+        nav a:hover { text-decoration: underline; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+        .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
+        .tab-bar { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        .tab-btn { padding: 0.5rem 1.25rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); cursor: pointer; font-size: 0.9rem; }
+        .tab-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .quick-btns { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+        .quick-btn { padding: 0.4rem 0.9rem; border: 1px solid var(--border); border-radius: 6px; background: var(--card); cursor: pointer; font-size: 0.85rem; }
+        .quick-btn.active { background: var(--accent); color: white; border-color: var(--accent); }
+        .date-inputs { display: flex; gap: 0.75rem; align-items: center; margin-bottom: 1rem; flex-wrap: wrap; }
+        .date-inputs label { font-size: 0.85rem; color: var(--muted); }
+        .date-inputs input { padding: 0.4rem 0.75rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.9rem; }
+        .generate-btn { padding: 0.6rem 1.5rem; background: var(--accent); color: white; border: none; border-radius: 6px; font-size: 0.95rem; cursor: pointer; font-weight: 500; }
+        .generate-btn:hover { background: var(--accent-hover); }
+        .generate-btn:disabled { background: var(--muted); cursor: not-allowed; }
+        .report-display { white-space: pre-wrap; font-size: 0.9rem; line-height: 1.8; }
+        .report-display h1, .report-display h2, .report-display h3 { margin-top: 1rem; margin-bottom: 0.5rem; }
+        .report-display ul, .report-display ol { margin-left: 1.5rem; }
+        .report-display strong { font-weight: 600; }
+        .report-display p { margin-bottom: 0.5rem; }
+        .empty-state { text-align: center; padding: 2rem; color: var(--muted); }
+        .loading { text-align: center; padding: 2rem; color: var(--muted); font-style: italic; }
+        .flash-msg { position: fixed; top: 1rem; left: 50%; transform: translateX(-50%); padding: 0.75rem 1.5rem; border-radius: 8px; color: white; font-size: 0.9rem; z-index: 9999; opacity: 0; transition: opacity 0.3s; }
+        .flash-msg.show { opacity: 1; }
+        .flash-msg.success { background: var(--success); }
+        .flash-msg.error { background: var(--danger); }
+        .history-list { margin-top: 1rem; }
+        .history-item { padding: 0.75rem; border-bottom: 1px solid var(--border); cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .history-item:last-child { border-bottom: none; }
+        .history-item:hover { background: #f8fafc; }
+        .history-item-info { flex: 1; }
+        .history-item-date { font-size: 0.85rem; font-weight: 500; }
+        .history-item-meta { font-size: 0.75rem; color: var(--muted); }
+        .history-item-badge { font-size: 0.7rem; padding: 0.15rem 0.4rem; border-radius: 4px; }
+        .badge-weekly { background: #dbeafe; color: #1e40af; }
+        .badge-monthly { background: #fef3c7; color: #92400e; }
+        .badge-manual { background: #d1fae5; color: #065f46; }
+        .badge-auto { background: #f3f4f6; color: #374151; }
+        .settings-sidebar {
+            position: fixed; top: 0; right: -380px; width: 360px; height: 100vh;
+            background: var(--card); border-left: 1px solid var(--border);
+            z-index: 1000; transition: right 0.3s ease;
+            overflow-y: auto; padding: 1.5rem; box-shadow: -4px 0 12px rgba(0,0,0,0.08);
+        }
+        .settings-sidebar.open { right: 0; }
+        .settings-sidebar-content { max-width: 340px; }
+        .settings-close-btn {
+            position: absolute; top: 1rem; right: 1rem;
+            background: none; border: none; font-size: 1.2rem; cursor: pointer;
+            color: var(--muted); padding: 0.25rem 0.5rem; border-radius: 4px;
+        }
+        .settings-close-btn:hover { background: var(--bg); color: var(--text); }
+        .settings-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3);
+            z-index: 999;
+        }
+        .settings-overlay.show { display: block; }
+        .settings-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+        .settings-row:last-child { border-bottom: none; }
+        .settings-label { font-size: 0.9rem; font-weight: 500; min-width: 130px; }
+        .settings-value { font-size: 0.85rem; color: var(--muted); flex: 1; }
+        .btn-sm { padding: 0.4rem 0.8rem; font-size: 0.85rem; border-radius: 6px; border: none; cursor: pointer; }
+        @media (max-width: 600px) {
+            .date-inputs { flex-direction: column; }
+            .quick-btns { flex-wrap: wrap; }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container" style="display:flex;align-items:center;justify-content:space-between;">
+            <h1>周报 & 月报</h1>
+            <nav>
+                <a href="/">首页</a>
+                <a href="/weekly-monthly">周报&月报</a>
+                <a href="/history">历史记录</a>
+                <a href="javascript:void(0)" onclick="toggleSettings()" style="cursor:pointer;">设置</a>
+            </nav>
+        </div>
+    </header>
+
+    <div class="container" style="margin-top: 1rem;">
+        <!-- Tab bar -->
+        <div class="tab-bar">
+            <button class="tab-btn active" onclick="switchTab('weekly')">周报</button>
+            <button class="tab-btn" onclick="switchTab('monthly')">月报</button>
+        </div>
+
+        <!-- Quick buttons -->
+        <div class="quick-btns" id="quickBtns">
+            <!-- Populated by JS -->
+        </div>
+
+        <!-- Custom date selector -->
+        <div class="date-inputs" id="customDateInputs">
+            <label>自定义范围：</label>
+            <input type="date" id="startDate">
+            <span>至</span>
+            <input type="date" id="endDate">
+            <button class="generate-btn" onclick="generateReport()">生成分析</button>
+        </div>
+
+        <!-- Report display area -->
+        <div class="card" id="reportCard">
+            <h2 id="reportTitle">选择时间范围后点击"生成分析"</h2>
+            <div id="reportContent" class="report-display">
+                <div class="empty-state">请选择时间范围，然后点击"生成分析"按钮。</div>
+            </div>
+        </div>
+
+        <!-- History list -->
+        <div class="card">
+            <h2>历史报告</h2>
+            <div class="history-list" id="historyList">
+                <div class="empty-state">暂无历史报告</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Flash message -->
+    <div id="flash-msg" class="flash-msg"></div>
+
+    <!-- Settings sidebar -->
+    <div id="settings-sidebar" class="settings-sidebar">
+        <div class="settings-sidebar-content">
+            <div class="settings-close-btn" onclick="toggleSettings()">✕</div>
+            <h2>设置</h2>
+            <div class="settings-row">
+                <span class="settings-label">提醒时间段</span>
+                <div class="settings-value">
+                    从 <input type="number" id="startHour" min="0" max="23" value="8"> 时
+                    到 <input type="number" id="endHour" min="0" max="23" value="22"> 时
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">邮件提醒</span>
+                <div class="settings-value">
+                    <input type="checkbox" id="emailEnabled">
+                    <span> 启用邮件提醒</span>
+                </div>
+            </div>
+            <div class="settings-row">
+                <span class="settings-label">时区偏移</span>
+                <div class="settings-value">
+                    自动检测：<span id="tzDisplay" style="font-weight:600;">检测中...</span>
+                    <input type="hidden" id="tzOffset" value="">
+                </div>
+            </div>
+            <div style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
+                <button onclick="saveSettings()" class="btn-sm" style="background:var(--accent);color:white;">保存</button>
+                <button onclick="testEmail()" class="btn-sm" style="background:#f59e0b;color:white;">测试邮件</button>
+                <button onclick="pollEmail()" class="btn-sm" style="background:#06b6d4;color:white;">检查邮件</button>
+            </div>
+        </div>
+    </div>
+    <div class="settings-overlay" id="settings-overlay" onclick="toggleSettings()"></div>
+
+    <script>
+        let currentPeriodType = 'weekly';
+
+        function switchTab(type) {
+            currentPeriodType = type;
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            event.target.classList.add('active');
+            loadQuickButtons();
+            loadHistory();
+        }
+
+        function loadQuickButtons() {
+            const container = document.getElementById('quickBtns');
+            const now = new Date();
+            const utcNow = new Date(now.getTime() + (10 * 60 * 60 * 1000));
+            
+            if (currentPeriodType === 'weekly') {
+                const monday = new Date(utcNow);
+                monday.setDate(utcNow.getDate() - utcNow.getDay() + 1);
+                const sunday = new Date(monday);
+                sunday.setDate(monday.getDate() + 6);
+                
+                const lastMonday = new Date(monday);
+                lastMonday.setDate(monday.getDate() - 7);
+                const lastSunday = new Date(sunday);
+                lastSunday.setDate(sunday.getDate() - 7);
+
+                container.innerHTML = `
+                    <button class="quick-btn active" onclick="selectRange('${formatDate(monday)}','${formatDate(sunday)}',this)">本周</button>
+                    <button class="quick-btn" onclick="selectRange('${formatDate(lastMonday)}','${formatDate(lastSunday)}',this)">上周</button>
+                `;
+            } else {
+                const year = utcNow.getFullYear();
+                const month = utcNow.getMonth();
+                const thisMonthStart = `${year}-${String(month + 1).padStart(2, '0')}-01`;
+                const lastDay = new Date(year, month + 1, 0).getDate();
+                const thisMonthEnd = `${year}-${String(month + 1).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`;
+
+                const lastMonth = month === 0 ? 11 : month - 1;
+                const lastMonthYear = month === 0 ? year - 1 : year;
+                const lastMonthLastDay = new Date(lastMonthYear, lastMonth + 1, 0).getDate();
+                const lastMonthStart = `${lastMonthYear}-${String(lastMonth + 1).padStart(2, '0')}-01`;
+                const lastMonthEnd = `${lastMonthYear}-${String(lastMonth + 1).padStart(2, '0')}-${String(lastMonthLastDay).padStart(2, '0')}`;
+
+                container.innerHTML = `
+                    <button class="quick-btn active" onclick="selectRange('${thisMonthStart}','${thisMonthEnd}',this)">本月</button>
+                    <button class="quick-btn" onclick="selectRange('${lastMonthStart}','${lastMonthEnd}',this)">上月</button>
+                `;
+            }
+        }
+
+        function formatDate(d) {
+            return d.toISOString().split('T')[0];
+        }
+
+        function selectRange(start, end, btn) {
+            document.getElementById('startDate').value = start;
+            document.getElementById('endDate').value = end;
+            document.querySelectorAll('.quick-btn').forEach(b => b.classList.remove('active'));
+            if (btn) btn.classList.add('active');
+        }
+
+        async function generateReport() {
+            const startDate = document.getElementById('startDate').value;
+            const endDate = document.getElementById('endDate').value;
+            if (!startDate || !endDate) {
+                showFlash('请先选择时间范围', true);
+                return;
+            }
+
+            const content = document.getElementById('reportContent');
+            content.innerHTML = '<div class="loading">⏳ 正在生成分析，请稍候...</div>';
+            document.getElementById('reportTitle').textContent = `正在生成 ${currentPeriodType === 'weekly' ? '周报' : '月报'}...`;
+
+            try {
+                const resp = await fetch('/api/weekly-monthly/generate', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        period_type: currentPeriodType,
+                        start_date: startDate,
+                        end_date: endDate,
+                    }),
+                });
+                let data;
+                const text = await resp.text();
+                try {
+                    data = JSON.parse(text);
+                } catch (parseErr) {
+                    throw new Error('服务器返回了非 JSON 响应 (' + resp.status + '): ' + text.substring(0, 200));
+                }
+                if (data.success) {
+                    content.innerHTML = formatMarkdown(data.report_markdown);
+                    document.getElementById('reportTitle').textContent = 
+                        `${currentPeriodType === 'weekly' ? '周报' : '月报'} — ${startDate} 至 ${endDate}`;
+                    showFlash('✅ 报告生成成功');
+                    loadHistory();
+                } else {
+                    content.innerHTML = `<div class="empty-state">❌ ${data.detail}</div>`;
+                    showFlash('❌ ' + data.detail, true);
+                }
+            } catch (e) {
+                content.innerHTML = `<div class="empty-state">❌ 网络错误: ${e.message}</div>`;
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        function formatMarkdown(text) {
+            // Basic markdown formatting
+            let html = text
+                .replace(/^### (.+)$/gm, '<h3>$1</h3>')
+                .replace(/^## (.+)$/gm, '<h2>$1</h2>')
+                .replace(/^# (.+)$/gm, '<h1>$1</h1>')
+                .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+                .replace(/\*(.+?)\*/g, '<em>$1</em>')
+                .replace(/^- (.+)$/gm, '<li>$1</li>')
+                .replace(/(<li>.*<\/li>)/s, '<ul>$1</ul>')
+                .replace(/\n\n/g, '</p><p>')
+                .replace(/\n/g, '<br>');
+            return '<p>' + html + '</p>';
+        }
+
+        async function loadHistory() {
+            try {
+                const resp = await fetch('/api/weekly-monthly/history?type=' + currentPeriodType);
+                let data;
+                const text = await resp.text();
+                try {
+                    data = JSON.parse(text);
+                } catch (parseErr) {
+                    console.error('History parse error:', parseErr);
+                    return;
+                }
+                const container = document.getElementById('historyList');
+                
+                if (!data.reports || data.reports.length === 0) {
+                    container.innerHTML = '<div class="empty-state">暂无历史报告</div>';
+                    return;
+                }
+
+                let html = '';
+                for (const r of data.reports) {
+                    const badgeClass = r.period_type === 'weekly' ? 'badge-weekly' : 'badge-monthly';
+                    const sourceBadge = r.source === 'manual' ? 'badge-manual' : 'badge-auto';
+                    const sourceLabel = r.source === 'manual' ? '手动' : '自动';
+                    
+                    html += `
+                        <div class="history-item" onclick="loadReport('${r.period_key}')">
+                            <div class="history-item-info">
+                                <div class="history-item-date">${r.start_date} 至 ${r.end_date}</div>
+                                <div class="history-item-meta">${r.period_key} · ${r.created_at ? new Date(r.created_at).toLocaleDateString('zh-CN') : ''}</div>
+                            </div>
+                            <span class="history-item-badge ${badgeClass}">${r.period_type === 'weekly' ? '周报' : '月报'}</span>
+                            <span class="history-item-badge ${sourceBadge}" style="margin-left:0.25rem;">${sourceLabel}</span>
+                        </div>
+                    `;
+                }
+                container.innerHTML = html;
+            } catch (e) {
+                console.error('Failed to load history:', e);
+            }
+        }
+
+        async function loadReport(periodKey) {
+            try {
+                const resp = await fetch('/api/weekly-monthly/report/' + periodKey);
+                let data;
+                const text = await resp.text();
+                try {
+                    data = JSON.parse(text);
+                } catch (parseErr) {
+                    showFlash('❌ 服务器返回了无效响应', true);
+                    return;
+                }
+                if (data.success) {
+                    document.getElementById('reportContent').innerHTML = formatMarkdown(data.report_markdown);
+                    document.getElementById('reportTitle').textContent = 
+                        `${data.period_type === 'weekly' ? '周报' : '月报'} — ${data.start_date} 至 ${data.end_date}`;
+                    showFlash('✅ 报告已加载');
+                } else {
+                    showFlash('❌ ' + data.detail, true);
+                }
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        function showFlash(msg, isError) {
+            const flash = document.getElementById('flash-msg');
+            flash.textContent = msg;
+            flash.className = 'flash-msg show' + (isError ? ' error' : ' success');
+            setTimeout(() => { flash.className = 'flash-msg'; }, 3000);
+        }
+
+        function toggleSettings() {
+            document.getElementById('settings-sidebar').classList.toggle('open');
+            document.getElementById('settings-overlay').classList.toggle('show');
+        }
+
+        function initTimezone() {
+            const offset = -new Date().getTimezoneOffset() / 60;
+            const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            document.getElementById('tzDisplay').textContent = tzName + ' (UTC' + (offset >= 0 ? '+' : '') + offset + ')';
+            document.getElementById('tzOffset').value = offset;
+        }
+
+        async function saveSettings() {
+            const start = parseInt(document.getElementById('startHour').value);
+            const end = parseInt(document.getElementById('endHour').value);
+            const tzOffset = parseInt(document.getElementById('tzOffset').value);
+            try {
+                const resp = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        reminder_start_hour: start,
+                        reminder_end_hour: end,
+                        timezone_offset: tzOffset,
+                        email_reminder_enabled: document.getElementById('emailEnabled').checked,
+                    }),
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    showFlash('✅ 设置已保存');
+                    setTimeout(() => { toggleSettings(); location.reload(); }, 1000);
+                } else {
+                    showFlash('❌ ' + (data.detail || '保存失败'), true);
+                }
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function testEmail() {
+            try {
+                const resp = await fetch('/api/test-email', {method: 'POST'});
+                const data = await resp.json();
+                showFlash(data.detail || (data.success ? '测试邮件已发送' : '发送失败'), !data.success);
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function pollEmail() {
+            try {
+                const resp = await fetch('/api/poll-email', {method: 'POST'});
+                const data = await resp.json();
+                showFlash(data.detail || '检查完成', !data.success);
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        // Initialize page
+        loadQuickButtons();
+        loadHistory();
+        initTimezone();
+    </script>
+</body>
+</html>

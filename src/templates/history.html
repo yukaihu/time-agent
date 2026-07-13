@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>历史记录 — Life Agent</title>
+    <style>
+        :root {
+            --bg: #f5f5f5; --card: #fff; --text: #1a1a1a; --muted: #6b7280;
+            --accent: #2563eb; --accent-hover: #1d4ed8; --border: #e5e7eb;
+            --tag-coding: #10b981; --tag-research: #8b5cf6; --tag-planning: #f59e0b;
+            --tag-reading: #06b6d4; --tag-rest: #f43f5e; --tag-admin: #64748b;
+            --tag-meeting: #ec4899; --tag-design: #a855f7; --tag-writing: #14b8a6;
+            --tag-other: #94a3b8;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+        .container { max-width: 800px; margin: 0 auto; padding: 1rem; }
+        header { background: var(--card); border-bottom: 1px solid var(--border); padding: 1rem; }
+        header .container { display: flex; align-items: center; justify-content: space-between; }
+        h1 { font-size: 1.25rem; font-weight: 600; }
+        nav a { margin-left: 1rem; color: var(--accent); text-decoration: none; font-size: 0.875rem; }
+        nav a:hover { text-decoration: underline; }
+        .card { background: var(--card); border: 1px solid var(--border); border-radius: 8px; padding: 1.25rem; margin-bottom: 1rem; }
+        .card h2 { font-size: 1rem; font-weight: 600; margin-bottom: 0.75rem; }
+        form { display: flex; gap: 0.5rem; margin-bottom: 1rem; }
+        form input { flex: 1; padding: 0.5rem 0.75rem; border: 1px solid var(--border); border-radius: 8px; font-size: 1rem; }
+        form button { padding: 0.5rem 1rem; background: var(--accent); color: white; border: none; border-radius: 8px; cursor: pointer; }
+        .activity-item { padding: 0.75rem 0; border-bottom: 1px solid var(--border); }
+        .activity-item:last-child { border-bottom: none; }
+        .activity-time { font-size: 0.8rem; color: var(--muted); }
+        .tag { font-size: 0.7rem; padding: 0.1rem 0.4rem; border-radius: 4px; color: white; text-transform: uppercase; }
+        .empty-state { text-align: center; padding: 2rem; color: var(--muted); }
+        .collapsible-header {
+            display: flex; align-items: center; justify-content: space-between;
+            cursor: pointer; user-select: none; padding: 0.25rem 0;
+        }
+        .collapsible-header:hover { opacity: 0.85; }
+        .collapsible-arrow { transition: transform 0.2s; display: inline-block; font-size: 0.8rem; }
+        .collapsible-arrow.open { transform: rotate(90deg); }
+        .collapsible-body { overflow: hidden; transition: max-height 0.3s ease; }
+        .collapsible-body.collapsed { max-height: 0 !important; }
+
+        .analyst-section { margin: 0.75rem 0; padding: 0.75rem; background: #f8fafc; border-left: 3px solid var(--accent); border-radius: 0 6px 6px 0; }
+        .analyst-section h3 { font-size: 0.95rem; font-weight: 600; color: var(--accent); margin-bottom: 0.5rem; }
+        .analyst-section p { font-size: 0.85rem; line-height: 1.7; white-space: pre-wrap; }
+        .analyst-toggle { background: var(--accent); color: white; border: none; border-radius: 6px; padding: 0.4rem 0.8rem; font-size: 0.85rem; cursor: pointer; margin-top: 0.5rem; }
+        .analyst-toggle:hover { background: var(--accent-hover); }
+        @media (max-width: 600px) {
+            form { flex-direction: column; }
+        }
+
+        /* Settings sidebar (shared with index) */
+        .settings-sidebar {
+            position: fixed; top: 0; right: -380px; width: 360px; height: 100vh;
+            background: var(--card); border-left: 1px solid var(--border);
+            z-index: 1000; transition: right 0.3s ease;
+            overflow-y: auto; padding: 1.5rem; box-shadow: -4px 0 12px rgba(0,0,0,0.08);
+        }
+        .settings-sidebar.open { right: 0; }
+        .settings-sidebar-content { max-width: 340px; }
+        .settings-close-btn {
+            position: absolute; top: 1rem; right: 1rem;
+            background: none; border: none; font-size: 1.2rem; cursor: pointer;
+            color: var(--muted); padding: 0.25rem 0.5rem; border-radius: 4px;
+        }
+        .settings-close-btn:hover { background: var(--bg); color: var(--text); }
+        .settings-overlay {
+            display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.3);
+            z-index: 999;
+        }
+        .settings-overlay.show { display: block; }
+        .settings-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.6rem 0; border-bottom: 1px solid var(--border); }
+        .settings-row:last-child { border-bottom: none; }
+        .settings-label { font-size: 0.9rem; font-weight: 500; min-width: 130px; }
+        .settings-value { font-size: 0.85rem; color: var(--muted); flex: 1; }
+        .settings-value input[type="number"] { width: 65px; padding: 0.3rem 0.4rem; border: 1px solid var(--border); border-radius: 6px; font-size: 0.85rem; }
+        .settings-value input[type="checkbox"] { width: 18px; height: 18px; cursor: pointer; accent-color: var(--accent); }
+        .flash-msg { padding: 0.6rem 1rem; border-radius: 6px; margin-bottom: 1rem; font-size: 0.9rem; display: none; }
+        .flash-msg.show { display: block; }
+        .flash-msg.success { background: #d1fae5; color: #065f46; }
+        .flash-msg.error { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <h1>📋 Life Agent</h1>
+            <nav><a href="/">首页</a> <a href="/weekly-monthly">周报&月报</a> <a href="/history">历史记录</a> <a href="javascript:void(0)" onclick="toggleSettings()" style="cursor:pointer;">设置</a></nav>
+        </div>
+    </header>
+
+    <div class="container" style="padding-top: 1rem;">
+        <div id="flash-msg-history" class="flash-msg"></div>
+        <div class="card">
+            <h2>历史记录</h2>
+            <form method="GET" action="/history">
+                <input type="date" name="day" value="{{ selected_day }}" required>
+                <button type="submit">查看</button>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>{{ selected_day }} 的活动</h2>
+            {% if activities %}
+                {% for act in activities %}
+                <div class="activity-item">
+                    <div class="activity-time">{{ act.created_at.strftime("%H:%M") if act.created_at else "" }} · [{{ act.source }}] </div>
+                    <div>
+                        <span class="tag" style="background: var(--tag-{{ act.category }})">{{ act.category }}</span>
+                        <div style="margin-top: 0.25rem;">{{ act.response }}</div>
+                    </div>
+                </div>
+                {% endfor %}
+            {% else %}
+                <div class="empty-state">这一天没有记录。</div>
+            {% endif %}
+        </div>
+
+        {% for s in summaries %}
+        <div class="card">
+            <div class="collapsible-header" onclick="toggleCollapsible('summary-body-{{ s.day_key }}', this)">
+                <h2>{{ s.day_key }} 总结</h2>
+                <span class="collapsible-arrow open">▶</span>
+            </div>
+            <div class="collapsible-body" id="summary-body-{{ s.day_key }}">
+                <div style="white-space: pre-wrap; font-size: 0.9rem;">{{ s.summary_markdown | safe }}</div>
+            </div>
+            <div id="analyst-panel-{{ s.day_key }}" style="display:none; margin-top:1rem;">
+                <div class="analyst-section">
+                    <h3>🔍 复盘搭子</h3>
+                    <div id="analyst-review-{{ s.day_key }}"></div>
+                </div>
+                <div class="analyst-section">
+                    <h3>📊 产品经理</h3>
+                    <div id="analyst-pm-{{ s.day_key }}"></div>
+                </div>
+                <div class="analyst-section">
+                    <h3>📈 数据分析师</h3>
+                    <div id="analyst-data-{{ s.day_key }}"></div>
+                </div>
+                <div class="analyst-section">
+                    <h3>⏱️ 时间教练</h3>
+                    <div id="analyst-time-{{ s.day_key }}"></div>
+                </div>
+                <button class="analyst-toggle" onclick="regenerateAnalyst('{{ s.day_key }}', '{{ s.day_key }}')">🔄 重新生成</button>
+            </div>
+            {% if s.analyst_markdown and s.analyst_markdown != '' and s.analyst_markdown != '## Analyst Reviews
+
+No activities to analyse.' %}
+            <button class="analyst-toggle" onclick="toggleAnalyst('{{ s.day_key }}')" style="margin-top:0.5rem;">📊 查看分析师报告</button>
+            {% endif %}
+        </div>
+        {% endfor %}
+    </div>
+
+    <script>
+        function toggleCollapsible(bodyId, headerEl) {
+            const body = document.getElementById(bodyId);
+            const arrow = headerEl.querySelector('.collapsible-arrow');
+            if (body.classList.contains('collapsed')) {
+                body.classList.remove('collapsed');
+                body.style.maxHeight = body.scrollHeight + 'px';
+                arrow.classList.add('open');
+            } else {
+                body.style.maxHeight = body.scrollHeight + 'px';
+                body.offsetHeight;
+                body.classList.add('collapsed');
+                arrow.classList.remove('open');
+                body.style.maxHeight = '0px';
+            }
+        }
+
+        function toggleAnalyst(dayKey) {
+            const panel = document.getElementById('analyst-panel-' + dayKey);
+            panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        }
+
+        async function loadAnalystFromApi(dayKey) {
+            try {
+                const resp = await fetch('/api/summaries?day=' + encodeURIComponent(dayKey));
+                const data = await resp.json();
+                if (!data.length) return;
+                const analyst = data[0].analyst_markdown || '';
+                if (!analyst || analyst.includes('No activities')) return;
+                const sections = {
+                    '复盘搭子': 'analyst-review',
+                    '产品经理': 'analyst-pm',
+                    '数据分析师': 'analyst-data',
+                    '时间教练': 'analyst-time',
+                };
+                let currentSection = null;
+                let currentContent = [];
+                for (const line of analyst.split('\n')) {
+                    for (const [title, divId] of Object.entries(sections)) {
+                        if (line.includes('=== ' + title + ' ===')) {
+                            if (currentSection && currentContent.length) {
+                                const el = document.getElementById(divId + '-' + dayKey);
+                                if (el) el.innerHTML = '<p>' + currentContent.join('<br>') + '</p>';
+                            }
+                            currentSection = title;
+                            currentContent = [];
+                            break;
+                        }
+                    }
+                    if (currentSection && !line.startsWith('===')) {
+                        currentContent.push(line);
+                    }
+                }
+                if (currentSection && currentContent.length) {
+                    const el = document.getElementById(sections[currentSection] + '-' + dayKey);
+                    if (el) el.innerHTML = '<p>' + currentContent.join('<br>') + '</p>';
+                }
+                document.getElementById('analyst-panel-' + dayKey).style.display = 'block';
+            } catch (e) {
+                console.error('Failed to load analyst:', e);
+            }
+        }
+
+        async function regenerateAnalyst(dayKey) {
+            const btn = event.target;
+            btn.disabled = true;
+            btn.textContent = '⏳ 生成中...';
+            try {
+                const resp = await fetch('/api/regenerate-analyst/' + dayKey, { method: 'POST' });
+                const data = await resp.json();
+                if (data.success) {
+                    alert(data.detail);
+                    loadAnalystFromApi(dayKey);
+                } else {
+                    alert('❌ ' + data.detail);
+                }
+            } catch (e) {
+                alert('❌ 网络错误: ' + e.message);
+            }
+            btn.disabled = false;
+            btn.textContent = '🔄 重新生成';
+        }
+
+        // Auto-load analyst panels for existing summaries
+        document.querySelectorAll('[id^="analyst-panel-"]').forEach(el => {
+            const dayKey = el.id.replace('analyst-panel-', '');
+            loadAnalystFromApi(dayKey);
+        });
+
+        // Settings sidebar
+        function toggleSettings() {
+            const sidebar = document.getElementById('settings-sidebar');
+            const overlay = document.getElementById('settings-overlay');
+            sidebar.classList.toggle('open');
+            overlay.classList.toggle('show');
+        }
+
+        function initTimezone() {
+            const offsetMinutes = new Date().getTimezoneOffset();
+            const offsetHours = -Math.round(offsetMinutes / 60);
+            const tzName = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+            document.getElementById('tzDisplay').textContent = tzName + ' (UTC' + (offsetHours >= 0 ? '+' : '') + offsetHours + ')';
+            document.getElementById('tzOffset').value = offsetHours;
+        }
+
+        function showFlash(msg, isError) {
+            const flash = document.getElementById('flash-msg-history');
+            if (!flash) return;
+            flash.textContent = msg;
+            flash.className = 'flash-msg show' + (isError ? ' error' : ' success');
+            setTimeout(() => { flash.className = 'flash-msg'; }, 3000);
+        }
+
+        async function saveSettings() {
+            const start = parseInt(document.getElementById('startHour').value);
+            const end = parseInt(document.getElementById('endHour').value);
+            const tzOffset = parseInt(document.getElementById('tzOffset').value);
+            const checkInterval = parseInt(document.getElementById('checkInterval').value);
+            try {
+                const resp = await fetch('/api/settings', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify({
+                        reminder_start_hour: start,
+                        reminder_end_hour: end,
+                        timezone_offset: tzOffset,
+                        email_reminder_enabled: document.getElementById('emailEnabled').checked,
+                        check_interval_minutes: checkInterval,
+                    }),
+                });
+                const data = await resp.json();
+                if (data.success) {
+                    showFlash('✅ 设置已保存');
+                    setTimeout(() => { toggleSettings(); location.reload(); }, 1000);
+                } else {
+                    showFlash('❌ ' + (data.detail || '保存失败'), true);
+                }
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function testEmail() {
+            try {
+                const resp = await fetch('/api/test-email', {method: 'POST'});
+                const data = await resp.json();
+                showFlash(data.detail || (data.success ? '测试邮件已发送' : '发送失败'), !data.success);
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        async function pollEmail() {
+            try {
+                const resp = await fetch('/api/poll-email', {method: 'POST'});
+                const data = await resp.json();
+                showFlash(data.detail || '检查完成', !data.success);
+            } catch (e) {
+                showFlash('❌ 网络错误: ' + e.message, true);
+            }
+        }
+
+        initTimezone();
+    </script>
+
+        <!-- Settings Sidebar -->
+        <div id="settings-sidebar" class="settings-sidebar">
+            <div class="settings-sidebar-content">
+                <div class="settings-close-btn" onclick="toggleSettings()">✕</div>
+                <h2>设置</h2>
+
+                <div class="settings-row">
+                    <span class="settings-label">提醒时间段</span>
+                    <div class="settings-value">
+                        从 <input type="number" id="startHour" min="0" max="23" value="8"> 时
+                        到 <input type="number" id="endHour" min="0" max="23" value="22"> 时
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">邮件提醒</span>
+                    <div class="settings-value">
+                        <input type="checkbox" id="emailEnabled">
+                        <span> 启用邮件提醒</span>
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">时区偏移</span>
+                    <div class="settings-value">
+                        自动检测：<span id="tzDisplay" style="font-weight:600;">检测中...</span>
+                        <input type="hidden" id="tzOffset" value="">
+                    </div>
+                </div>
+
+                <div class="settings-row">
+                    <span class="settings-label">提醒间隔</span>
+                    <div class="settings-value">
+                        每隔 <input type="number" id="checkInterval" min="10" max="1440" value="{{ check_interval_minutes }}" style="width:70px;padding:0.3rem;"> 分钟发送一次提醒
+                        <span style="font-size:0.75rem;color:var(--muted);">（当前每 {{ check_interval_minutes }} 分钟提醒一次）</span>
+                    </div>
+                </div>
+
+                <div class="settings-actions" style="display:flex;gap:0.5rem;flex-wrap:wrap;margin-top:0.5rem;">
+                    <button onclick="saveSettings()" class="btn-sm" style="background:var(--accent);color:white;padding:0.4rem 0.8rem;border-radius:6px;border:none;cursor:pointer;font-size:0.85rem;">保存</button>
+                    <button onclick="testEmail()" class="btn-sm" style="background:#f59e0b;color:white;padding:0.4rem 0.8rem;border-radius:6px;border:none;cursor:pointer;font-size:0.85rem;">测试邮件</button>
+                    <button onclick="pollEmail()" class="btn-sm" style="background:#06b6d4;color:white;padding:0.4rem 0.8rem;border-radius:6px;border:none;cursor:pointer;font-size:0.85rem;">检查邮件</button>
+                </div>
+            </div>
+        </div>
+        <div class="settings-overlay" id="settings-overlay" onclick="toggleSettings()"></div>
+</body>
+</html>
